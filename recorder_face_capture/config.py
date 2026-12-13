@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -89,6 +89,7 @@ class Config:
     height: int = 720
     fps: float = 5.0
     detect_width: int = 640
+    realtime: bool = True  # only for source=video: -re for live, False for offline SD import
 
     # Motion / capture -----------------------------------------------------
     motion_threshold: float = 0.015
@@ -120,6 +121,17 @@ class Config:
     powershell: str = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
     staging_dir: str = r"D:\dataBase\本地数据库\人物档案\待确认"
 
+    # SD-card / offline video watcher --------------------------------------
+    watch_dirs: list[str] = field(default_factory=list)
+    watch_extensions: list[str] = field(
+        default_factory=lambda: [".mp4", ".mov", ".avi", ".m4v", ".mkv"]
+    )
+    watch_poll_seconds: float = 15.0
+    watch_settle_seconds: float = 5.0
+    watch_fps: float = 3.0
+    watch_state: str = ""
+    watch_process_existing: bool = True
+
     # Logging --------------------------------------------------------------
     log_level: str = "INFO"
     log_file: str = ""
@@ -142,6 +154,21 @@ class Config:
             raise ValueError("fps must be positive")
         if self.consecutive_frames < 1:
             raise ValueError("consecutive_frames must be at least 1")
+        if self.watch_poll_seconds <= 0:
+            raise ValueError("watch_poll_seconds must be positive")
+        if self.watch_settle_seconds < 0:
+            raise ValueError("watch_settle_seconds must not be negative")
+        if self.watch_fps <= 0:
+            raise ValueError("watch_fps must be positive")
+        if not isinstance(self.watch_dirs, list):
+            raise ValueError("watch_dirs must be a list")
+        if not isinstance(self.watch_extensions, list):
+            raise ValueError("watch_extensions must be a list")
+        self.watch_dirs = [str(directory) for directory in self.watch_dirs]
+        self.watch_extensions = [
+            extension if extension.startswith(".") else "." + extension
+            for extension in (str(value).lower() for value in self.watch_extensions)
+        ]
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> "Config":

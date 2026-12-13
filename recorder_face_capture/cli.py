@@ -20,6 +20,7 @@ from .recognition import ReferenceIndex
 from .service import RecorderService
 from .vision import FaceDetector, crop_half_body, load_image, save_jpeg
 from .vault import VaultClient, VaultError
+from .watch import VideoWatcher, WatchState
 
 LOGGER = logging.getLogger("recorder_face_capture")
 
@@ -122,6 +123,11 @@ def command_doctor(args: argparse.Namespace) -> int:
     report["vault"] = {"available": available, "reason": reason, "root": str(vault.root)}
     report["staging_dir"] = str(config.staging_posix)
     report["staging_exists"] = config.staging_posix.is_dir()
+    report["watch_dirs"] = [
+        {"path": directory, "exists": Path(to_posix_path(directory)).is_dir()}
+        for directory in config.watch_dirs
+    ]
+    report["watch_state"] = str(WatchState.for_config(config).path)
 
     try:
         detector = FaceDetector(config)
@@ -162,6 +168,29 @@ def command_run(args: argparse.Namespace) -> int:
         return 0
     if args.max_captures:
         LOGGER.info("stopped after %d capture(s)", captures)
+    return 0
+
+
+def command_watch(args: argparse.Namespace) -> int:
+    config = _load_config(args)
+    _configure_logging(config, args.verbose)
+    if not config.watch_dirs:
+        print(
+            "watch_dirs 为空：请把记录仪 SD 卡目录填进配置（例如 [\"E:\\\\\"]），再运行 watch。",
+            file=sys.stderr,
+        )
+        return 1
+    service = RecorderService(config, dry_run=args.dry_run)
+    watcher = VideoWatcher(config, service)
+    if args.reset_state:
+        watcher.reset_state()
+        LOGGER.info("watch state cleared: %s", watcher.state.path)
+    try:
+        processed = watcher.run(once=args.once)
+    except KeyboardInterrupt:
+        LOGGER.info("interrupted")
+        return 0
+    print("处理了 %d 个视频文件。" % processed)
     return 0
 
 
@@ -319,6 +348,16 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--dry-run", action="store_true", help="do not write to the archive")
     run_parser.add_argument("--max-captures", type=int, default=0)
     run_parser.set_defaults(handler=command_run)
+
+    watch_parser = subparsers.add_parser(
+        "watch", help="process new videos from watch_dirs (for example the SD card)"
+    )
+    watch_parser.add_argument("--once", action="store_true", help="scan and process once, then exit")
+    watch_parser.add_argument("--dry-run", action="store_true", help="do not write to the archive")
+    watch_parser.add_argument(
+        "--reset-state", action="store_true", help="forget previously processed files"
+    )
+    watch_parser.set_defaults(handler=command_watch)
 
     queue_parser = subparsers.add_parser("queue", help="list pending captures")
     queue_parser.add_argument("--json", action="store_true")

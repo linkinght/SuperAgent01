@@ -36,6 +36,13 @@ class ConfigTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Config(source="video")
 
+    def test_watch_settings_are_normalized(self) -> None:
+        config = Config(watch_extensions=["MP4", ".MOV"], watch_dirs=[r"E:\DCIM"])
+        self.assertEqual(config.watch_extensions, [".mp4", ".mov"])
+        self.assertEqual(config.watch_dirs, [r"E:\DCIM"])
+        with self.assertRaises(ValueError):
+            Config(watch_poll_seconds=0)
+
     def test_load_from_file(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"

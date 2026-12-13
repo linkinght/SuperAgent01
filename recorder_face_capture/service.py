@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import tempfile
 import time
 from datetime import datetime
@@ -11,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .capture import FrameSource
-from .config import Config
+from .config import Config, to_windows_path
 from .queue import CaptureQueue, CaptureRecord
 from .recognition import ReferenceIndex, UnknownClusterer
 from .vision import (
@@ -42,6 +43,7 @@ class RecorderService:
         self._consecutive = 0
         self._last_motion = 0.0
         self._last_capture = 0.0
+        self._active_source = config.source
         self._restore_clusters()
 
     # -- startup helpers ---------------------------------------------------
@@ -77,6 +79,7 @@ class RecorderService:
     def run(self, max_captures: int = 0) -> int:
         """Run until interrupted (or until ``max_captures`` were saved)."""
         captures = 0
+        self._active_source = self.config.source
         self._vault_ready()
         LOGGER.info(
             "starting capture: source=%s fps=%s references=%d",
@@ -90,6 +93,45 @@ class RecorderService:
                     captures += 1
                     if max_captures and captures >= max_captures:
                         break
+        return captures
+
+    def process_video(self, path: str, fps: float | None = None, realtime: bool = False) -> int:
+        """Process one recorded video (SD-card import) and return capture count.
+
+        The motion/capture state is reset per file so a new clip starts clean;
+        the reference index, queue and archive client are reused.
+        """
+        video_path = str(path)
+        if (
+            os.name == "posix"
+            and self.config.ffmpeg_path.lower().endswith(".exe")
+            and video_path.startswith("/mnt/")
+        ):
+            video_path = to_windows_path(video_path)
+        video_config = self.config.with_overrides(
+            {
+                "source": "video",
+                "video": video_path,
+                "fps": fps if fps is not None else self.config.watch_fps,
+                "realtime": realtime,
+            }
+        )
+        self.motion.reset()
+        self._consecutive = 0
+        self._last_motion = 0.0
+        self._last_capture = 0.0
+        self._active_source = "video"
+        captures = 0
+        LOGGER.info(
+            "processing video %s at %s fps (realtime=%s)",
+            video_path,
+            video_config.fps,
+            realtime,
+        )
+        with FrameSource(video_config) as source:
+            for frame in source:
+                if self.process_frame(frame):
+                    captures += 1
         return captures
 
     def process_frame(self, frame: np.ndarray) -> CaptureRecord | None:
@@ -171,7 +213,7 @@ class RecorderService:
             crop,
             cluster,
             [face.x, face.y, face.w, face.h],
-            source=self.config.source,
+            source=self._active_source,
         )
         LOGGER.info("queued portrait %s", record.id)
         if self.config.stranger_policy == "create":

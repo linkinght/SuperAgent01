@@ -17,5 +17,19 @@
   "vault_launcher": "D:\\dsh-home\\im\\_person_archive_launcher.ps1",
   "powershell": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
   "staging_dir": "D:\\dataBase\\本地数据库\\人物档案\\待确认",
-  "log_level": "INFO"
+  "log_level": "INFO",
+  "realtime": true,
+  "watch_dirs": [],
+  "watch_extensions": [
+    ".mp4",
+    ".mov",
+    ".avi",
+    ".m4v",
+    ".mkv"
+  ],
+  "watch_poll_seconds": 15,
+  "watch_settle_seconds": 5,
+  "watch_fps": 3,
+  "watch_state": "",
+  "watch_process_existing": true
 }

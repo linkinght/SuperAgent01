@@ -71,6 +71,25 @@ class ServiceTest(unittest.TestCase):
         self.assertIsNone(record)
         vault.fill_missing_photo.assert_called_once()
 
+    def test_process_video_uses_video_source(self) -> None:
+        with mock.patch("recorder_face_capture.service.FrameSource") as source_cls:
+            source_cls.return_value.__enter__.return_value.__iter__.return_value = iter(
+                [self.frame]
+            )
+            with mock.patch.object(
+                self.service, "process_frame", return_value=None
+            ) as process_frame:
+                count = self.service.process_video(
+                    r"D:\videos\a.mp4", fps=2, realtime=False
+                )
+        self.assertEqual(count, 0)
+        process_frame.assert_called_once()
+        video_config = source_cls.call_args[0][0]
+        self.assertEqual(video_config.source, "video")
+        self.assertEqual(video_config.video, r"D:\videos\a.mp4")
+        self.assertEqual(video_config.fps, 2)
+        self.assertFalse(video_config.realtime)
+
     def test_dry_run_does_not_queue(self) -> None:
         self.service.dry_run = True
         with mock.patch(
