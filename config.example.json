@@ -1,0 +1,21 @@
+{
+  "source": "dshow",
+  "ffmpeg": "ffmpeg",
+  "device": "GENERAL - UVC ",
+  "width": 1280,
+  "height": 720,
+  "fps": 5,
+  "detect_width": 640,
+  "motion_threshold": 0.015,
+  "min_face_width": 60,
+  "consecutive_frames": 3,
+  "cooldown_seconds": 20,
+  "dedup_seconds": 60,
+  "stranger_policy": "stage",
+  "vault_root": "D:\\dataBase\\本地数据库\\人物档案",
+  "vault_script": "D:\\dataBase\\本地数据库\\人物档案\\工具\\档案.ps1",
+  "vault_launcher": "D:\\dsh-home\\im\\_person_archive_launcher.ps1",
+  "powershell": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+  "staging_dir": "D:\\dataBase\\本地数据库\\人物档案\\待确认",
+  "log_level": "INFO"
+}

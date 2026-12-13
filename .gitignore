@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+captures/
+recorder-face-capture.json
+*.egg-info/
+.pytest_cache/
