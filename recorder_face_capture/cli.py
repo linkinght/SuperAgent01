@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 
 from .capture import CaptureError
-from .config import Config
+from .config import Config, to_posix_path
 from .queue import CaptureQueue
 from .recognition import ReferenceIndex
 from .service import RecorderService
@@ -244,7 +244,7 @@ def command_name(args: argparse.Namespace) -> int:
 def command_enroll(args: argparse.Namespace) -> int:
     config = _load_config(args)
     _configure_logging(config, args.verbose)
-    photo = Path(args.photo)
+    photo = Path(to_posix_path(args.photo))
     if not photo.is_file():
         print("照片不存在：%s" % photo, file=sys.stderr)
         return 1
@@ -274,7 +274,7 @@ def command_enroll(args: argparse.Namespace) -> int:
 def command_test_image(args: argparse.Namespace) -> int:
     config = _load_config(args)
     _configure_logging(config, args.verbose)
-    image = load_image(args.image)
+    image = load_image(to_posix_path(args.image))
     if image is None:
         print("无法读取图片：%s" % args.image, file=sys.stderr)
         return 1
