@@ -1,13 +1,21 @@
 # Recorder face capture (ZUOFU L9 → Obsidian)
 
-This tool watches the **ZUOFU/佐夫 L9 bike recorder** when it is in
-**PC Camera (UVC)** mode.  It detects motion and faces in the live stream,
-crops a head-and-torso portrait and files the portrait into the Obsidian
-person archive through the archive's own `档案.ps1` tool.
+This tool watches the **ZUOFU/佐夫 L9 bike recorder** in either of its USB
+modes:
+
+- **PC Camera (UVC)** — captures portraits live from the stream while the
+  recorder is connected (`run`).
+- **Storage (SD card)** — scans the mounted card/folder for new videos and
+  processes the ones recorded while riding (`watch`).  This is the mode for
+  “plug the recorder in after a ride and let it work”.
+
+In both modes it detects motion and faces, crops a head-and-torso portrait and
+files the portrait into the Obsidian person archive through the archive's own
+`档案.ps1` tool.
 
 It does **not** modify the recorder firmware.  The L9 exposes a standard USB
-video stream (`GENERAL - UVC`, 1280×720 MJPEG); motion detection and capture
-run on the computer.
+video stream (`GENERAL - UVC`, 1280×720 MJPEG) or a USB mass-storage card;
+motion detection and capture run on the computer.
 
 ## How it decides where a portrait goes
 
@@ -53,6 +61,47 @@ python -m recorder_face_capture run                # live service
 unknown portraits to `待确认/`.  Use `--dry-run` to log matches without writing
 anything.
 
+## Automatic SD-card import
+
+Set `watch_dirs` to the folder(s) that appear when the recorder is plugged in
+in **storage/USB** mode.  For a typical card the root or the `DCIM` folder is
+enough; scanning is recursive and only the configured extensions are used:
+
+```json
+"watch_dirs": ["E:\\", "F:\\"],
+"watch_extensions": [".mp4", ".mov", ".avi", ".m4v", ".mkv"],
+"watch_poll_seconds": 15,
+"watch_settle_seconds": 5,
+"watch_fps": 3,
+"watch_process_existing": true
+```
+
+Then run:
+
+```bash
+python -m recorder_face_capture watch              # keep watching
+python -m recorder_face_capture watch --once       # process everything now
+python -m recorder_face_capture watch --once --dry-run
+python -m recorder_face_capture watch --reset-state
+```
+
+The watcher records processed files (size + mtime) in
+`人物档案/待确认/watch_state.json`; delete it or use `--reset-state` to
+reprocess.  A file that is still being copied is retried until its size and
+mtime stop changing (the `watch_settle_seconds` delay).  Use `--dry-run` first
+if you want to see which faces would match without writing.
+
+The recorder cannot be in PC Camera and storage mode at the same time: use
+`watch` for the SD card after a ride, and `run` for the live PC Camera stream.
+
+### Making it start automatically (optional)
+
+`scripts/start_watch.bat` starts the watcher from WSL.  Edit the config path in
+the script if your checkout/venv differ, then put a shortcut to the .bat in
+`shell:startup` (`Win+R` → `shell:startup`).  The watcher polls the configured
+drives; plugging the recorder in is then the only manual step, and no message
+to the agent is needed.
+
 ### Reviewing and naming unknown faces
 
 ```bash
@@ -74,6 +123,7 @@ know; with a few references per person, matching becomes useful.
 | `ffmpeg` | ffmpeg executable; a Windows path is translated for WSL |
 | `device` | UVC device name, `GENERAL - UVC ` for the L9 |
 | `width`, `height`, `fps` | capture resolution and processing rate |
+| `realtime` | only for `source: video`: `true` plays in real time, `false` (watcher) processes fast |
 | `detect_width` | width used for motion/face detection (the full frame is kept for crops) |
 | `motion_threshold` | fraction of changed pixels that counts as motion |
 | `min_face_width` | smallest accepted face, in full-frame pixels |
@@ -85,6 +135,13 @@ know; with a few references per person, matching becomes useful.
 | `stranger_policy` | `stage` (default) or `create` |
 | `vault_root`, `vault_script`, `vault_launcher`, `powershell` | archive tool access |
 | `staging_dir` | review queue folder (default `人物档案/待确认`) |
+| `watch_dirs` | folders scanned by `watch` (SD card path(s), e.g. `["E:\\"]`) |
+| `watch_extensions` | video suffixes to process (case-insensitive) |
+| `watch_poll_seconds` | how often the watcher rescans |
+| `watch_settle_seconds` | how long a file must stay unchanged before processing |
+| `watch_fps` | frames per second used when decoding a recorded video |
+| `watch_state` | processed-file state path; empty uses `<staging_dir>/watch_state.json` |
+| `watch_process_existing` | `true` processes existing videos on the first run; `false` starts from new files |
 
 ## Tests
 
@@ -106,11 +163,16 @@ runtime requirements include it.
   robust than a deep face-embedding model, especially with profile angles and
   strong lighting changes.  The review queue is the safety net; you can add
   better reference photos or switch to a deep model later.
-- There are currently **no real reference photos** in the archive, so the
-  first captures will all go to `待确认`.  Name them once; later captures of
-  the same people match.
+- If the archive has **no real reference photos**, the first captures all go
+  to `待确认`; name them once (or use `enroll`) and later captures of the same
+  people match.  The placeholder profiles created from group photos
+  (`合影-001…`) already act as references; map their IDs to real names when
+  convenient.
 - Photos of strangers are sensitive personal information.  The tool is fully
   local (no upload); use it only where you have a lawful basis and the consent
   the archive's own usage note asks for.
-- The service must run while the recorder is in PC Camera mode.  The camera's
-  own motion-detection mode writes to the SD card and is not used here.
+- The computer must be on and the service running.  `run` needs PC Camera
+  mode; `watch` needs storage mode with the card mounted.  The recorder alone
+  cannot run the face/archive logic.
+- The camera's own motion-detection mode still writes to the SD card; `watch`
+  processes those recordings when the card is connected.

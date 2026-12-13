@@ -38,7 +38,9 @@ def build_ffmpeg_command(config: Config) -> list[str]:
     elif config.source == "v4l2":
         command += ["-f", "v4l2", "-i", config.device]
     elif config.source == "video":
-        command += ["-re", "-i", config.video]
+        if config.realtime:
+            command += ["-re"]
+        command += ["-i", config.video]
     else:  # pragma: no cover - Config validates this
         raise ValueError("unsupported source: %s" % config.source)
 
