@@ -1,0 +1,4 @@
+# Runtime dependencies for recorder_face_capture.
+# opencv-contrib is needed for cv2.face (LBPH matching).
+opencv-contrib-python-headless>=4.8
+numpy>=1.24
