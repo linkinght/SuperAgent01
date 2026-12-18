@@ -5,9 +5,9 @@ modes:
 
 - **PC Camera (UVC)** — captures portraits live from the stream while the
   recorder is connected (`run`).
-- **Storage (SD card)** — scans the mounted card/folder for new videos and
-  processes the ones recorded while riding (`watch`).  This is the mode for
-  “plug the recorder in after a ride and let it work”.
+- **Storage (SD card)** — scans the mounted card/folder for new **photos and
+  videos** and processes the media recorded while riding (`watch`).  This is
+  the mode for “connect the recorder after a ride and click once”.
 
 In both modes it detects motion and faces, crops a head-and-torso portrait and
 files the portrait into the Obsidian person archive through the archive's own
@@ -61,15 +61,16 @@ python -m recorder_face_capture run                # live service
 unknown portraits to `待确认/`.  Use `--dry-run` to log matches without writing
 anything.
 
-## Automatic SD-card import
+## SD-card import (photos and videos)
 
 Set `watch_dirs` to the folder(s) that appear when the recorder is plugged in
-in **storage/USB** mode.  For a typical card the root or the `DCIM` folder is
-enough; scanning is recursive and only the configured extensions are used:
+in **storage/USB** mode.  For a typical card the `DCIM` folder is enough;
+scanning is recursive and only the configured extensions are used (videos and
+photos):
 
 ```json
-"watch_dirs": ["E:\\", "F:\\"],
-"watch_extensions": [".mp4", ".mov", ".avi", ".m4v", ".mkv"],
+"watch_dirs": ["E:\\DCIM"],
+"watch_extensions": [".mp4", ".mov", ".avi", ".m4v", ".mkv", ".jpg", ".jpeg", ".png", ".webp", ".bmp"],
 "watch_poll_seconds": 15,
 "watch_settle_seconds": 5,
 "watch_fps": 3,
@@ -94,13 +95,21 @@ if you want to see which faces would match without writing.
 The recorder cannot be in PC Camera and storage mode at the same time: use
 `watch` for the SD card after a ride, and `run` for the live PC Camera stream.
 
-### Making it start automatically (optional)
+### Manual launcher (no auto-start)
 
-`scripts/start_watch.bat` starts the watcher from WSL.  Edit the config path in
-the script if your checkout/venv differ, then put a shortcut to the .bat in
-`shell:startup` (`Win+R` → `shell:startup`).  The watcher polls the configured
-drives; plugging the recorder in is then the only manual step, and no message
-to the agent is needed.
+Connect the recorder in storage/USB mode so the card appears as a drive (G: in
+this installation), then double-click `scripts/start_watch.bat` (or the
+installed copy).  The script checks for G:, mounts it into WSL if needed and
+runs `watch --once`, which processes new photos/videos and exits.  It opens a
+console while it runs and pauses at the end so you can read the result.  There
+is no startup entry; nothing runs at Windows logon.  Edit `REPO` / `CONFIG` /
+`PYTHON` in the script if your checkout or virtualenv differs.
+
+For a persistent folder watcher (for example an always-on mini PC) use
+`watch` without `--once`; for a one-off run after connecting the card use
+`--once`.  The per-file state in `待确认/watch_state.json` means a second
+click only processes newly added files; delete that file or use
+`--reset-state` to force everything again.
 
 ### Reviewing and naming unknown faces
 
@@ -136,12 +145,12 @@ know; with a few references per person, matching becomes useful.
 | `vault_root`, `vault_script`, `vault_launcher`, `powershell` | archive tool access |
 | `staging_dir` | review queue folder (default `人物档案/待确认`) |
 | `watch_dirs` | folders scanned by `watch` (SD card path(s), e.g. `["E:\\"]`) |
-| `watch_extensions` | video suffixes to process (case-insensitive) |
+| `watch_extensions` | video and photo suffixes to process (case-insensitive) |
 | `watch_poll_seconds` | how often the watcher rescans |
 | `watch_settle_seconds` | how long a file must stay unchanged before processing |
 | `watch_fps` | frames per second used when decoding a recorded video |
 | `watch_state` | processed-file state path; empty uses `<staging_dir>/watch_state.json` |
-| `watch_process_existing` | `true` processes existing videos on the first run; `false` starts from new files |
+| `watch_process_existing` | `true` processes existing media on the first run; `false` starts from new files |
 
 ## Tests
 
@@ -175,4 +184,5 @@ runtime requirements include it.
   mode; `watch` needs storage mode with the card mounted.  The recorder alone
   cannot run the face/archive logic.
 - The camera's own motion-detection mode still writes to the SD card; `watch`
-  processes those recordings when the card is connected.
+  processes those photos/videos when the card is connected.  Nothing runs at
+  Windows logon; the manual launcher is the default workflow.

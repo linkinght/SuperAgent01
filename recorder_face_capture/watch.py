@@ -1,4 +1,4 @@
-"""Watch a folder (for example the recorder SD card) for new videos."""
+"""Watch a folder (for example the recorder SD card) for new photos/videos."""
 
 from __future__ import annotations
 
@@ -23,6 +23,14 @@ _SKIP_PARTS = {
     "node_modules",
 }
 
+_IMAGE_SUFFIXES = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".bmp",
+}
+
 
 @dataclass(frozen=True)
 class Candidate:
@@ -31,8 +39,8 @@ class Candidate:
     mtime: float
 
 
-def iter_videos(roots: Iterable[Path], extensions: Iterable[str]) -> Iterator[Candidate]:
-    """Yield video files under ``roots`` in a stable order."""
+def iter_files(roots: Iterable[Path], extensions: Iterable[str]) -> Iterator[Candidate]:
+    """Yield media files (videos or photos) under ``roots`` in a stable order."""
     suffixes = {extension.lower() for extension in extensions}
     for root in roots:
         root = Path(root)
@@ -50,6 +58,10 @@ def iter_videos(roots: Iterable[Path], extensions: Iterable[str]) -> Iterator[Ca
             except OSError:
                 continue
             yield Candidate(path, int(stat.st_size), float(stat.st_mtime))
+
+
+# Backwards-compatible name used by older callers.
+iter_videos = iter_files
 
 
 class WatchState:
@@ -119,7 +131,7 @@ class WatchState:
 
 
 class VideoWatcher:
-    """Process new videos from configured folders (normally the SD card)."""
+    """Process new media files from configured folders (normally the SD card)."""
 
     def __init__(self, config: Config, service: object) -> None:
         self.config = config
@@ -142,11 +154,11 @@ class VideoWatcher:
             if not root.is_dir():
                 LOGGER.warning("watch dir not found: %s", root)
         if not self.config.watch_process_existing and not self.state.entries:
-            existing = list(iter_videos(self.roots, self.config.watch_extensions))
+            existing = list(iter_files(self.roots, self.config.watch_extensions))
             for candidate in existing:
                 self.state.mark(candidate, "skipped-existing")
             LOGGER.info(
-                "watch_process_existing=false: marked %d existing video(s) as skipped",
+                "watch_process_existing=false: marked %d existing file(s) as skipped",
                 len(existing),
             )
         processed = 0
@@ -160,7 +172,7 @@ class VideoWatcher:
     def scan(self, once: bool = False) -> int:
         processed = 0
         seen: set[str] = set()
-        for candidate in iter_videos(self.roots, self.config.watch_extensions):
+        for candidate in iter_files(self.roots, self.config.watch_extensions):
             key = self.state.key(candidate.path)
             seen.add(key)
             if self.state.done(candidate):
@@ -174,7 +186,7 @@ class VideoWatcher:
             if previous is None:
                 self.pending[key] = (candidate.size, candidate.mtime, now)
                 LOGGER.info(
-                    "new video seen: %s (waiting %.0fs for it to settle)",
+                    "new file seen: %s (waiting %.0fs for it to settle)",
                     candidate.path,
                     self.config.watch_settle_seconds,
                 )
@@ -193,11 +205,16 @@ class VideoWatcher:
         return processed
 
     def _process(self, candidate: Candidate) -> int:
-        LOGGER.info("processing video: %s", candidate.path)
+        suffix = candidate.path.suffix.lower()
+        is_image = suffix in _IMAGE_SUFFIXES
+        LOGGER.info("processing %s: %s", "image" if is_image else "video", candidate.path)
         try:
-            captures = self.service.process_video(
-                str(candidate.path), fps=self.config.watch_fps, realtime=False
-            )
+            if is_image:
+                captures = self.service.process_image(str(candidate.path))
+            else:
+                captures = self.service.process_video(
+                    str(candidate.path), fps=self.config.watch_fps, realtime=False
+                )
         except Exception as exc:  # noqa: BLE001 - one bad file must not stop the watcher
             LOGGER.exception("failed to process %s: %s", candidate.path, exc)
             if not getattr(self.service, "dry_run", False):

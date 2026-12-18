@@ -190,7 +190,7 @@ def command_watch(args: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         LOGGER.info("interrupted")
         return 0
-    print("处理了 %d 个视频文件。" % processed)
+    print("处理了 %d 个文件。" % processed)
     return 0
 
 
@@ -350,7 +350,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.set_defaults(handler=command_run)
 
     watch_parser = subparsers.add_parser(
-        "watch", help="process new videos from watch_dirs (for example the SD card)"
+        "watch", help="process new photos/videos from watch_dirs (for example the SD card)"
     )
     watch_parser.add_argument("--once", action="store_true", help="scan and process once, then exit")
     watch_parser.add_argument("--dry-run", action="store_true", help="do not write to the archive")

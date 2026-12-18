@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from recorder_face_capture.config import Config
@@ -9,7 +10,7 @@ try:
 
     from recorder_face_capture.queue import CaptureQueue
     from recorder_face_capture.service import RecorderService
-    from recorder_face_capture.vision import Face
+    from recorder_face_capture.vision import Face, save_jpeg
 
     HAVE_CV2 = True
 except ImportError:  # pragma: no cover
@@ -89,6 +90,21 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(video_config.video, r"D:\videos\a.mp4")
         self.assertEqual(video_config.fps, 2)
         self.assertFalse(video_config.realtime)
+
+    def test_process_image_captures_each_face(self) -> None:
+        photo = Path(self.directory.name) / "photo.jpg"
+        save_jpeg(photo, self.frame)
+        self.service.detector.detect = mock.Mock(  # type: ignore[method-assign]
+            return_value=[Face(100, 100, 120, 120), Face(300, 100, 100, 100)]
+        )
+        with mock.patch(
+            "recorder_face_capture.service.face_quality", return_value=(True, 100.0, 128.0)
+        ):
+            count = self.service.process_image(str(photo))
+        self.assertEqual(count, 2)
+        queue = CaptureQueue(self.config)
+        self.assertEqual(len(queue.pending), 2)
+        self.assertTrue(all(record.source == "image" for record in queue.pending))
 
     def test_dry_run_does_not_queue(self) -> None:
         self.service.dry_run = True
