@@ -25,7 +25,12 @@
     ".mov",
     ".avi",
     ".m4v",
-    ".mkv"
+    ".mkv",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".bmp"
   ],
   "watch_poll_seconds": 15,
   "watch_settle_seconds": 5,

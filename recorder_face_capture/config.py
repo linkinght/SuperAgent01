@@ -124,7 +124,10 @@ class Config:
     # SD-card / offline video watcher --------------------------------------
     watch_dirs: list[str] = field(default_factory=list)
     watch_extensions: list[str] = field(
-        default_factory=lambda: [".mp4", ".mov", ".avi", ".m4v", ".mkv"]
+        default_factory=lambda: [
+            ".mp4", ".mov", ".avi", ".m4v", ".mkv",
+            ".jpg", ".jpeg", ".png", ".webp", ".bmp",
+        ]
     )
     watch_poll_seconds: float = 15.0
     watch_settle_seconds: float = 5.0

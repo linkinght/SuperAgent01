@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .capture import FrameSource
-from .config import Config, to_windows_path
+from .config import Config, to_posix_path, to_windows_path
 from .queue import CaptureQueue, CaptureRecord
 from .recognition import ReferenceIndex, UnknownClusterer
 from .vision import (
@@ -132,6 +132,38 @@ class RecorderService:
             for frame in source:
                 if self.process_frame(frame):
                     captures += 1
+        return captures
+
+    def process_image(self, path: str) -> int:
+        """Process one still photo and capture every acceptable face.
+
+        Used for the photos on the recorder SD card.  Unlike video frames
+        there is no motion gate; each detected face is matched or queued.
+        """
+        image_path = to_posix_path(str(path))
+        image = load_image(image_path)
+        if image is None:
+            raise ValueError("could not read image: %s" % path)
+        self._active_source = "image"
+        self._consecutive = 0
+        self._last_motion = 0.0
+        self._last_capture = 0.0
+        faces = self.detector.detect(image)
+        LOGGER.info("processing image %s: %d face(s)", image_path, len(faces))
+        captures = 0
+        for face in faces:
+            if face.w < self.config.min_face_width:
+                continue
+            acceptable, sharpness, brightness = face_quality(image, face, self.config)
+            if not acceptable:
+                LOGGER.debug(
+                    "face rejected in image: sharpness=%.1f brightness=%.1f",
+                    sharpness,
+                    brightness,
+                )
+                continue
+            if self._capture(image, face) is not None:
+                captures += 1
         return captures
 
     def process_frame(self, frame: np.ndarray) -> CaptureRecord | None:

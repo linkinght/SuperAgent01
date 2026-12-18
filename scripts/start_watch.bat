@@ -1,10 +1,14 @@
 @echo off
-REM Start the recorder SD-card watcher from WSL.
+REM Manual launcher: process the recorder SD card (G:) photos and videos.
 REM Edit REPO / CONFIG / PYTHON if your checkout or virtualenv differs.
-set REPO=/home/zy/src/recorder-face-capture-80c56eb3caa7
+set REPO=/home/zy/src/recorder-face-capture
 set CONFIG=%REPO%/recorder-face-capture.json
 set PYTHON=/home/zy/.venvs/recorder/bin/python
-REM Mount the SD card if it is not mounted yet (G: in this installation).
+if not exist G:\ (
+  echo 未检测到 G: 盘。请先把记录仪切到存储模式并连接电脑，再双击本文件。
+  pause
+  exit /b 1
+)
 wsl.exe -u root -e sh -c "mkdir -p /mnt/g; mount | grep -q ' /mnt/g ' || mount -t drvfs G: /mnt/g"
-wsl.exe -e bash -lc "cd %REPO% && %PYTHON% -m recorder_face_capture -c %CONFIG% watch"
+wsl.exe -e bash -lc "cd %REPO% && %PYTHON% -m recorder_face_capture -c %CONFIG% watch --once"
 pause
