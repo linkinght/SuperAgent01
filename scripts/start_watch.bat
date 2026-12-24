@@ -1,26 +1,26 @@
 @echo off
-chcp 65001 >nul
+chcp 936 >nul
 REM Manual launcher: process the recorder SD card (G:) photos and videos.
 REM Edit REPO / CONFIG / PYTHON if your checkout or virtualenv differs.
 set REPO=/home/zy/src/recorder-face-capture
 set CONFIG=%REPO%/recorder-face-capture.json
 set PYTHON=/home/zy/.venvs/recorder/bin/python
 if not exist G:\ (
-  echo æœªæ£€æµ‹åˆ° G: ç›˜ã€‚è¯·å…ˆæŠŠè®°å½•ä»ªåˆ‡åˆ°å­˜å‚¨æ¨¡å¼å¹¶è¿žæŽ¥ç”µè„‘ï¼Œå†åŒå‡»æœ¬æ–‡ä»¶ã€‚
+  echo Î´¼ì²âµ½ G: ÅÌ¡£ÇëÏÈ°Ñ¼ÇÂ¼ÒÇÇÐµ½´æ´¢Ä£Ê½²¢Á¬½ÓµçÄÔ£¬ÔÙË«»÷´ËÎÄ¼þ¡£
   pause
   exit /b 1
 )
-echo æ­£åœ¨å¤„ç† G: å¡é‡Œçš„ç…§ç‰‡å’Œè§†é¢‘ï¼Œè¯·ä¿æŒçª—å£æ‰“å¼€ï¼Œå®ŒæˆåŽä¼šæç¤º...
+echo ÕýÔÚ´¦Àí G: ¿¨ÀïµÄÕÕÆ¬ºÍÊÓÆµ£¬Çë±£³Ö´°¿Ú´ò¿ª£¬Íê³Éºó»áÌáÊ¾...
 echo.
 wsl.exe -u root -e sh -c "mkdir -p /mnt/g; mount | grep -q ' /mnt/g ' || mount -t drvfs G: /mnt/g"
-wsl.exe -e bash -lc "cd %REPO% && %PYTHON% -m recorder_face_capture -c %CONFIG% watch --once"
+wsl.exe -e bash -lc "cd %REPO% && PYTHONIOENCODING=gbk %PYTHON% -m recorder_face_capture -c %CONFIG% watch --once"
 set RC=%ERRORLEVEL%
 echo.
 if not "%RC%"=="0" (
-  echo å¤„ç†è¿‡ç¨‹ä¸­å‡ºçŽ°é”™è¯¯ï¼ˆè¿”å›žç  %RC%ï¼‰ï¼Œè¯·æŠŠä¸Šé¢çš„è¾“å‡ºå‘ç»™ DSHã€‚
+  echo ´¦Àí¹ý³ÌÖÐ³öÏÖ´íÎó£¨·µ»ØÂë %RC%£©£¬Çë°ÑÉÏÃæµÄÊä³ö·¢¸ø DSH¡£
 ) else (
   echo ==========================================
-  echo å…¨éƒ¨å¤„ç†å®Œæˆï¼å¯ä»¥å…³é—­æœ¬çª—å£äº†ã€‚
+  echo È«²¿´¦ÀíÍê³É£¡¿ÉÒÔ¹Ø±Õ±¾´°¿ÚÁË¡£
   echo ==========================================
 )
 powershell -NoProfile -Command "[console]::beep(1000,700); [console]::beep(1300,700)" >nul 2>&1

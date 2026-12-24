@@ -111,6 +111,12 @@ for each file, a per-file result and a final `全部处理完成...` summary.  T
 launcher also shows a completion banner and beeps when the command exits.
 Pass `-v` to `watch` for the detailed technical log.
 
+The `.bat` is saved in **GBK/CP936** with CRLF line endings, sets `chcp 936`,
+and runs Python with `PYTHONIOENCODING=gbk`, so the Chinese progress displays
+correctly in the Chinese Windows console.  Keep that encoding when editing it;
+if you switch the file to UTF-8, also switch to `chcp 65001` and
+`PYTHONIOENCODING=utf-8`.  (A UTF-8 batch/console mismatch shows mojibake.)
+
 For a persistent folder watcher (for example an always-on mini PC) use
 `watch` without `--once`; for a one-off run after connecting the card use
 `--once`.  The per-file state in `待确认/watch_state.json` means a second
