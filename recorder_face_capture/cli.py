@@ -171,6 +171,54 @@ def command_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _watch_progress(dry_run: bool):
+    def callback(event: str, **data: object) -> None:
+        if event == "start":
+            total = int(data["total"])
+            skipped = int(data["skipped"])
+            videos = int(data["videos"])
+            images = int(data["images"])
+            print(
+                "卡里共 %d 个媒体文件：已处理过 %d 个，本次待处理 %d 个（视频 %d，照片 %d）。"
+                % (total + skipped, skipped, total, videos, images),
+                flush=True,
+            )
+            if total == 0:
+                print("没有新的照片或视频需要处理。", flush=True)
+        elif event == "file-start":
+            print(
+                "[%s/%s] 正在处理%s：%s"
+                % (data["index"], data["total"], data["kind"], data["name"]),
+                flush=True,
+            )
+        elif event == "file-done":
+            if data["failed"]:
+                print("  -> 处理失败，已跳过。", flush=True)
+            elif int(data["captures"]) > 0:
+                print("  -> 完成，新增待确认 %s 个。" % data["captures"], flush=True)
+            else:
+                print("  -> 完成。", flush=True)
+        elif event == "done":
+            total = int(data["total"])
+            captures = int(data["captures"])
+            failed = int(data["failed"])
+            if total == 0:
+                print("全部完成：没有新文件需要处理。", flush=True)
+            else:
+                suffix = "（dry-run，未写入档案）" if dry_run else ""
+                print(
+                    "全部处理完成：%d 个文件，新增待确认 %d 个，失败 %d 个%s。"
+                    % (total, captures, failed, suffix),
+                    flush=True,
+                )
+                if captures and not dry_run:
+                    print(
+                        "新抓拍的半身像在 人物档案/待确认/，可以看 待确认.md 或让我命名。",
+                        flush=True,
+                    )
+    return callback
+
+
 def command_watch(args: argparse.Namespace) -> int:
     config = _load_config(args)
     _configure_logging(config, args.verbose)
@@ -180,13 +228,18 @@ def command_watch(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
+    if not args.verbose:
+        logging.getLogger("recorder_face_capture").setLevel(logging.WARNING)
     service = RecorderService(config, dry_run=args.dry_run)
     watcher = VideoWatcher(config, service)
     if args.reset_state:
         watcher.reset_state()
-        LOGGER.info("watch state cleared: %s", watcher.state.path)
+        print("已清空处理记录：%s" % watcher.state.path, flush=True)
     try:
-        processed = watcher.run(once=args.once)
+        if args.once:
+            watcher.run(once=True, progress=_watch_progress(args.dry_run))
+            return 0
+        processed = watcher.run(once=False)
     except KeyboardInterrupt:
         LOGGER.info("interrupted")
         return 0

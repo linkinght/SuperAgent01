@@ -105,6 +105,12 @@ console while it runs and pauses at the end so you can read the result.  There
 is no startup entry; nothing runs at Windows logon.  Edit `REPO` / `CONFIG` /
 `PYTHON` in the script if your checkout or virtualenv differs.
 
+The run prints the number of media files on the card, how many were already
+processed, and how many are pending (videos vs. photos), then `[i/N] 正在处理...`
+for each file, a per-file result and a final `全部处理完成...` summary.  The
+launcher also shows a completion banner and beeps when the command exits.
+Pass `-v` to `watch` for the detailed technical log.
+
 For a persistent folder watcher (for example an always-on mini PC) use
 `watch` without `--once`; for a one-off run after connecting the card use
 `--once`.  The per-file state in `待确认/watch_state.json` means a second

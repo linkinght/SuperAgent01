@@ -93,6 +93,18 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(len(service.processed_images), 1)
         self.assertEqual(service.processed, [])
 
+    def test_run_once_summary_and_progress(self) -> None:
+        service = FakeService()
+        watcher = VideoWatcher(self.config, service)
+        events: list[tuple[str, dict]] = []
+        summary = watcher.run_once(progress=lambda event, **data: events.append((event, data)))
+        self.assertEqual(summary["total"], 2)
+        self.assertEqual(summary["processed"], 2)
+        self.assertEqual(summary["captures"], 2)
+        self.assertEqual(summary["failed"], 0)
+        self.assertEqual([event for event, _ in events].count("file-start"), 2)
+        self.assertEqual(events[-1][0], "done")
+
     def test_missing_root_is_ignored(self) -> None:
         config = Config(
             watch_dirs=[str(self.root / "missing")],
