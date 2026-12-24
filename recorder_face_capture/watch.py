@@ -144,10 +144,10 @@ class VideoWatcher:
         self.state.reset()
         self.pending.clear()
 
-    def run(self, once: bool = False) -> int:
+    def run(self, once: bool = False, progress=None) -> int:
         if not self.roots:
             LOGGER.error(
-                "watch_dirs is empty; set it to the recorder SD-card path, e.g. [\"E:\\\\\"]"
+                "watch_dirs is empty; set it to the recorder SD-card path, e.g. [\"E:\\\"]"
             )
             return 0
         for root in self.roots:
@@ -161,15 +161,76 @@ class VideoWatcher:
                 "watch_process_existing=false: marked %d existing file(s) as skipped",
                 len(existing),
             )
+        if once:
+            return int(self.run_once(progress=progress)["processed"])
         processed = 0
         while True:
-            processed += self.scan(once=once)
-            if once:
-                break
+            processed += self.scan()
             time.sleep(self.config.watch_poll_seconds)
         return processed
 
-    def scan(self, once: bool = False) -> int:
+    def pending_candidates(self) -> tuple[list[Candidate], int]:
+        candidates = list(iter_files(self.roots, self.config.watch_extensions))
+        pending = [candidate for candidate in candidates if not self.state.done(candidate)]
+        return pending, len(candidates) - len(pending)
+
+    def run_once(self, progress=None) -> dict:
+        pending, skipped = self.pending_candidates()
+        total = len(pending)
+        images = sum(
+            1 for candidate in pending if candidate.path.suffix.lower() in _IMAGE_SUFFIXES
+        )
+        videos = total - images
+        if progress:
+            progress(
+                "start",
+                total=total,
+                images=images,
+                videos=videos,
+                skipped=skipped,
+            )
+        processed = captures = failed = 0
+        for index, candidate in enumerate(pending, start=1):
+            is_image = candidate.path.suffix.lower() in _IMAGE_SUFFIXES
+            kind = "照片" if is_image else "视频"
+            if progress:
+                progress(
+                    "file-start",
+                    index=index,
+                    total=total,
+                    kind=kind,
+                    name=candidate.path.name,
+                    path=str(candidate.path),
+                )
+            ok, got, bad = self._process(candidate)
+            processed += ok
+            captures += got
+            failed += 1 if bad else 0
+            if progress:
+                progress(
+                    "file-done",
+                    index=index,
+                    total=total,
+                    kind=kind,
+                    name=candidate.path.name,
+                    ok=bool(ok),
+                    captures=got,
+                    failed=bool(bad),
+                )
+        summary = {
+            "total": total,
+            "images": images,
+            "videos": videos,
+            "skipped": skipped,
+            "processed": processed,
+            "captures": captures,
+            "failed": failed,
+        }
+        if progress:
+            progress("done", **summary)
+        return summary
+
+    def scan(self) -> int:
         processed = 0
         seen: set[str] = set()
         for candidate in iter_files(self.roots, self.config.watch_extensions):
@@ -177,10 +238,6 @@ class VideoWatcher:
             seen.add(key)
             if self.state.done(candidate):
                 continue
-            if once:
-                processed += self._process(candidate)
-                continue
-
             now = time.monotonic()
             previous = self.pending.get(key)
             if previous is None:
@@ -196,7 +253,8 @@ class VideoWatcher:
                 self.pending[key] = (candidate.size, candidate.mtime, now)
                 continue
             if now - first_seen >= self.config.watch_settle_seconds:
-                processed += self._process(candidate)
+                ok, _, _ = self._process(candidate)
+                processed += ok
                 self.pending.pop(key, None)
 
         for key in list(self.pending):
@@ -204,7 +262,7 @@ class VideoWatcher:
                 self.pending.pop(key, None)
         return processed
 
-    def _process(self, candidate: Candidate) -> int:
+    def _process(self, candidate: Candidate) -> tuple[int, int, bool]:
         suffix = candidate.path.suffix.lower()
         is_image = suffix in _IMAGE_SUFFIXES
         LOGGER.info("processing %s: %s", "image" if is_image else "video", candidate.path)
@@ -219,8 +277,8 @@ class VideoWatcher:
             LOGGER.exception("failed to process %s: %s", candidate.path, exc)
             if not getattr(self.service, "dry_run", False):
                 self.state.mark(candidate, "failed")
-            return 0
+            return 0, 0, True
         if not getattr(self.service, "dry_run", False):
             self.state.mark(candidate)
         LOGGER.info("processed %s (captures=%d)", candidate.path, captures)
-        return 1
+        return 1, int(captures), False
